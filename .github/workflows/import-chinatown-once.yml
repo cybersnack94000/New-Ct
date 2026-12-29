@@ -1,0 +1,22 @@
+name: Import ChinaTown snapshot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-chinatown-once.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.event.created && github.event.repository.full_name == 'cybersnack94000/New-Ct'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy and verify pinned source tree
+        run: |
+          set -eu
+          test "$(git ls-files)" = ".github/workflows/import-chinatown-once.yml"
+          git fetch --no-tags --depth=1 https://github.com/smarthome94000/ChinaTown.git bf9353c6da2f05f992da3802a9b6d8a2c0c11bbf
+          git read-tree --reset -u FETCH_HEAD
+          test "$(git write-tree)" = "$(git rev-parse FETCH_HEAD^{tree})"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Import ChinaTown main at bf9353c6da2f05f992da3802a9b6d8a2c0c11bbf"
+          git push origin HEAD:main
