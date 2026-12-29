@@ -1,0 +1,88 @@
+import {BUSH_Z,STEP_X,STEP_Z,northSouth,eastWest} from './layout.js';
+import {nsRules,roadAtRow,allows} from './road-rules.js';
+
+// Shared continuous Waymo route; world units are treated as metres for route spacing.
+// Broadway and Jackson are joined by the legal southbound Stockton Street connector.
+export const WAYMO_WAYPOINTS=Object.freeze([
+ [1,1],[4,1],[4,9],[2,9],[2,7],[5,7],[5,8],[1,8],
+ [1,5],[3,5],[3,6],[1,6],[1,3],[5,3],[5,4],[1,4],
+ [1,1],[4,1],[4,2],[1,2],[1,1],[3,1],[3,9],[1,9]
+].map(p=>Object.freeze(p)));
+// Task 20: light-blue Waymos only; start and end at Stockton & Broadway.
+export const BLUE_WAYMO_WAYPOINTS=Object.freeze([
+ [2,9],[2,4],[1,4],[1,1],[3,1],[3,9],
+ [2,9],[2,4],[1,4],[1,1],[4,1],[4,9]
+].map(p=>Object.freeze(p)));
+export const BLUE_WAYMO_COLOR='#a7cde2';
+export const METRES_PER_MILE=1609.344;
+const LANE=2,RADIUS=4,SPEED=8;
+// Alternate white with turquoise and blue, repeating the requested 20/10/10 mix.
+const paint=['#f4f4f1','#a7e4cf','#f4f4f1','#a7cde2'];
+const vectors={north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]};
+
+export function waymoRoute(nodes=WAYMO_WAYPOINTS){
+ const legs=nodes.map(([c,r],i)=>{
+  const [nc,nr]=nodes[(i+1)%nodes.length];
+  if((c===nc)===(r===nr))throw Error('Disconnected Waymo route');
+  const axis=c===nc?'ns':'ew',index=axis==='ns'?c:r;
+  const direction=axis==='ns'?(nr>r?'north':'south'):(nc>c?'east':'west');
+  if(!allows(axis==='ns'?nsRules[index]:roadAtRow(index),direction))throw Error('Illegal Waymo route: '+(axis==='ns'?northSouth[index]:eastWest[index])+' '+direction);
+  return {axis,index,direction};
+ });
+ const points=[];
+ nodes.forEach(([c,r],i)=>{
+  const a=vectors[legs[(i+nodes.length-1)%nodes.length].direction],b=vectors[legs[i].direction];
+  if(a[0]*b[0]+a[1]*b[1]!==0)throw Error('Expected a turn at every waypoint');
+  // Intersect the incoming and outgoing right-hand lane centerlines.
+  const x=c*STEP_X-LANE*(a[1]+b[1]),z=-r*STEP_Z+LANE*(a[0]+b[0]);
+  const A=[x-RADIUS*a[0],z-RADIUS*a[1]],B=[x+RADIUS*b[0],z+RADIUS*b[1]];
+  for(let j=0;j<=16;j++){const t=j/16,h=1-t;points.push([h*h*A[0]+2*h*t*x+t*t*B[0],h*h*A[1]+2*h*t*z+t*t*B[1]]);}
+ });
+ const segments=[];let length=0;
+ for(let i=0;i<points.length;i++){
+  const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);
+  segments.push({a,dx,dz,start:length,l});length+=l;
+ }
+ return {points,segments,length,legs};
+}
+
+export function fleetPlan(){
+ const route=waymoRoute(),blueRoute=waymoRoute(BLUE_WAYMO_WAYPOINTS);
+ // Pick physically separated mid-block starts even where routes share lanes.
+ const placed=[],candidates=new Map();
+ for(const path of [route,blueRoute]){
+  const slots=[];
+  for(let distance=0;distance<path.length;distance+=4){
+   const p=trafficPose(path,distance);
+   if(clearStart(p))slots.push({...p,distance});
+  }
+  candidates.set(path,slots);
+ }
+ return Array.from({length:40},(_,n)=>{
+  const color=paint[n%paint.length],path=color===BLUE_WAYMO_COLOR?blueRoute:route;
+  let best=null,score=-1;
+  for(const p of candidates.get(path)){
+   let nearest=Infinity;
+   for(const q of placed)nearest=Math.min(nearest,(p.x-q.x)**2+(p.z-q.z)**2);
+   if(nearest>score){score=nearest;best=p;}
+  }
+  placed.push(best);
+  return {name:'Waymo '+(n+1),color,route:path,region:0,distance:best.distance,speed:SPEED};
+ });
+}
+export function clearStart(p){
+ const x=Math.abs(p.x-Math.round(p.x/STEP_X)*STEP_X);
+ const z=Math.abs(p.z-Math.round(p.z/STEP_Z)*STEP_Z);
+ return Math.abs(p.z-BUSH_Z)>20&&Math.max(x,z)>28;
+}
+export function trafficPose(route,distance){
+ const s=((distance%route.length)+route.length)%route.length;
+ const p=route.segments.find(q=>s<q.start+q.l)||route.segments.at(-1);
+ const t=(s-p.start)/p.l;
+ return {x:p.a[0]+p.dx*t,z:p.a[1]+p.dz*t,yaw:Math.atan2(-p.dx,-p.dz)};
+}
+export function advanceTraffic(vehicle,dt){
+ const moved=vehicle.speed*Math.max(0,Math.min(.05,dt));
+ vehicle.distance=(vehicle.distance+moved)%vehicle.route.length;
+ return {...trafficPose(vehicle.route,vehicle.distance),moved};
+}
