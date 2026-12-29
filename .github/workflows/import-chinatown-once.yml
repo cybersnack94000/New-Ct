@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   import:
-    if: github.event.created && github.event.repository.full_name == 'cybersnack94000/New-Ct'
+    if: github.event.before == '51115b8059b111fa099ceecf786f8f1c2f6f7575' && github.event.repository.full_name == 'cybersnack94000/New-Ct'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
