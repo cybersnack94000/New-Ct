@@ -2,9 +2,9 @@
 // near the observer; distant fleet uses a conservative clipped road-light mesh
 // so forty cars do not require eighty simultaneous shadow maps.
 export const HEADLIGHT_RANGE=140*.3048;
-export const HEADLIGHT_PITCH=20*Math.PI/180;
+export const HEADLIGHT_PITCH=10*Math.PI/180;
 // Lower edge intersects the road 1 ft closer than the old 0.264 rad cone.
-export const HALF_ANGLE=27.057*Math.PI/180;
+export const HALF_ANGLE=37.057*Math.PI/180;
 export const OUTWARD_YAW=.22*.2; // each lamp toes outward by 2.52 degrees
 export const GROUND_AZIMUTH=Math.asin(Math.sin(HALF_ANGLE)/Math.cos(HEADLIGHT_PITCH));
 const ROAD_Y=.059;
@@ -76,7 +76,7 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
  const staticNear=blockerIndex(obstacles),pool=[],world=new T.Vector3(),range=HEADLIGHT_RANGE;
  const MAX_NEAR=1; // 2 real shadow maps maximum, even with forty vehicles.
  for(let i=0;i<MAX_NEAR*2;i++){
-  const l=new T.SpotLight(0xfff2d5,1450,range,HALF_ANGLE,.66,2);
+  const l=new T.SpotLight(0xfff2d5,1450,range,HALF_ANGLE,.85,2);
   l.name='Waymo occluded low beam';l.castShadow=true;l.shadow.mapSize.set(512,512);
   l.shadow.camera.near=.10;l.shadow.camera.far=range;l.shadow.bias=-.00012;l.shadow.normalBias=.012;
   l.visible=false;scene.add(l,l.target);pool.push(l);
