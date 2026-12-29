@@ -57,6 +57,12 @@ Open http://localhost:4173/ unless PORT is set. The project uses Three.js 0.170.
 - [ ] Switch night to day and back. Check performance in traffic and confirm the scene still loads after refresh.
 - [ ] Repeat on live C01. Record tested commit, deployment result, remaining reflection issues and next action in the next checkpoint.
 
+## C01 archive awaiting inspection
+
+The user supplied `Chinatown · C.0.1_files.rar` separately in chat. The workspace failed before extraction. Its contents, completeness and relationship to the live version remain unknown. The archive is not bundled with this handover.
+
+If the attachment is available, list its contents first. Compare any saved game and lighting scripts with the Task 13 files above, including the script version strings, headlight range, pitch and reticle behavior. Record differences before considering changes. A saved page alone cannot establish which GitHub commit Render deployed. Keep New-Ct main as the working source.
+
 ## Resume prompt
 
 Continue ChinaTown Task 13 in cybersnack94000/New-Ct main only. Read this handover, check for newer commits, test the saved headlights and car reticle, and deploy only to the existing chinatown-c01.onrender.com service. Keep all other sites untouched. Report separately what is saved, tested and live.
